@@ -50,6 +50,11 @@ python3 pbcorethat.py /path/to/marc_folder             # macOS / Linux
 py pbcorethat.py D:\batches\xxchillco                  # Windows
 ```
 
+In a terminal, omit the directory to be prompted for it. If the folder has
+no inventory CSV and you did not specify `--csv`, the script asks for a CSV
+path. Enter paths without surrounding quotes. Redirected input never prompts;
+scripts should still pass the directory and, if needed, `--csv PATH`.
+
 Options:
 
 ```
