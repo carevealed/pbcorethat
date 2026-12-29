@@ -893,12 +893,21 @@ def setup_logging(target_dir, log_arg):
     return log_path
 
 
+def prompt_path(label):
+    print(label, end=": ", file=sys.stderr, flush=True)
+    try:
+        return input().strip()
+    except (EOFError, KeyboardInterrupt):
+        print(file=sys.stderr)
+        return ""
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="pbcorethat",
         description="Generate PBCore XML for packaged California Revealed "
                     "AV objects from an Archipelago baseline CSV export.")
-    parser.add_argument("directory",
+    parser.add_argument("directory", nargs="?",
                         help="Folder containing the baseline CSV export and "
                              "the Object ID package folders")
     parser.add_argument("--csv", help="Path to a specific inventory CSV")
@@ -919,6 +928,14 @@ def main(argv=None):
                         version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
 
+    if args.directory is None:
+        if not sys.stdin or not sys.stdin.isatty():
+            parser.error("the following arguments are required: directory")
+        args.directory = prompt_path("Target directory")
+        if not args.directory:
+            print("Error: no directory provided.", file=sys.stderr)
+            return 1
+
     target_dir = Path(args.directory).expanduser()
     if not target_dir.is_dir():
         print(f"Error: {target_dir} is not a directory.", file=sys.stderr)
@@ -927,6 +944,10 @@ def main(argv=None):
     log_path = setup_logging(target_dir, args.log)
 
     inventory = find_inventory(target_dir, args.csv)
+    if not inventory and args.csv is None and sys.stdin and sys.stdin.isatty():
+        path = prompt_path("Inventory CSV path")
+        if path:
+            inventory = find_inventory(target_dir, Path(path).expanduser())
     if not inventory:
         log.error("No inventory CSV found in %s", target_dir)
         return 1
