@@ -926,7 +926,18 @@ def main(argv=None):
 
     log_path = setup_logging(target_dir, args.log)
 
+    # Accept a single Object ID package as the target.  Operators often
+    # receive a one-item package and point the command at that folder rather
+    # than its MARC parent.  In that layout the inventory CSV lives beside
+    # the package, so fall back to the parent while retaining the package as
+    # the only folder to process.
+    package_only = False
     inventory = find_inventory(target_dir, args.csv)
+    if not inventory and target_dir.parent != target_dir:
+        parent_inventory = find_inventory(target_dir.parent, args.csv)
+        if parent_inventory:
+            inventory = parent_inventory
+            package_only = True
     if not inventory:
         log.error("No inventory CSV found in %s", target_dir)
         return 1
@@ -978,7 +989,9 @@ def main(argv=None):
             skipped_media.append(
                 f"{record.object_id} ({record.media_type or 'no media type'})")
             continue
-        folder = target_dir / record.object_id
+        folder = target_dir if (package_only and
+                                target_dir.name == record.object_id) else (
+            target_dir / record.object_id)
         if not folder.is_dir():
             skipped_no_folder.append(record.object_id)
             continue
@@ -1021,7 +1034,7 @@ def main(argv=None):
                 log.warning("%s failed XSD validation: %s",
                             out_path.name, detail)
 
-    orphan_folders = sorted(
+    orphan_folders = [] if package_only else sorted(
         p.name for p in target_dir.iterdir()
         if p.is_dir() and not p.name.startswith(".")
         and p.name not in seen_ids)
